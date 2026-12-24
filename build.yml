@@ -1,0 +1,35 @@
+name: Build qmod
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: seanmiddleditch/gha-setup-ninja@v5
+
+      - name: Set up QPM, the NDK and dependencies
+        uses: Fernthedev/qpm-action@v1
+        with:
+          workflow_token: ${{ secrets.GITHUB_TOKEN }}
+          resolve_ndk: true
+          restore: true
+          cache: true
+
+      - name: Compile
+        run: |
+          cmake -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -B build
+          cmake --build build
+
+      - name: Package
+        run: qpm qmod zip -i ./build/ -i ./extern/libs/ RainbowSabers.qmod
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RainbowSabers-unzip-me
+          path: RainbowSabers.qmod
+          if-no-files-found: error
