@@ -5,6 +5,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Put files into folders
+        run: |
+          mkdir -p src cmake/targets
+          mv main.cpp src/
+          mv quest.cmake android-ndk.cmake cmake/targets/
+          mv utils.cmake git.cmake qpm.cmake strip.cmake gtest.cmake vcpkg.cmake cmake/
       - name: Install Ninja
         run: which ninja || (sudo apt-get update && sudo apt-get install -y ninja-build)
       - name: Set up QPM and the NDK
