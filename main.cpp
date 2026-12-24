@@ -32,12 +32,12 @@ MAKE_HOOK_MATCH(TrailSetup, &GlobalNamespace::SaberTrail::Setup,
     TrailSetup(self, color, movementData, saberType);
 }
 
-MOD_EXTERN_FUNC void setup(CModInfo* info) noexcept {
+extern "C" __attribute__((visibility("default"))) void setup(CModInfo* info) noexcept {
     *info = modInfo.to_c();
     Paper::Logger::RegisterFileContextId(Log.tag);
 }
 
-MOD_EXTERN_FUNC void late_load() noexcept {
+extern "C" __attribute__((visibility("default"))) void late_load() noexcept {
     INSTALL_HOOK(Log, SaberColor);
     INSTALL_HOOK(Log, TrailSetup);
     Log.info("SaberStyle loaded");
