@@ -1,0 +1,23 @@
+name: Build QMOD
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Ninja
+        run: which ninja || (sudo apt-get update && sudo apt-get install -y ninja-build)
+      - name: Set up QPM and the NDK
+        uses: Fernthedev/qpm-action@v1
+        with:
+          workflow_token: ${{ secrets.GITHUB_TOKEN }}
+          restore: true
+          resolve_ndk: true
+      - name: Build
+        run: |
+          qpm s build
+          qpm s qmod
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SaberStyle
+          path: '*.qmod'
