@@ -84,4 +84,37 @@ MAKE_HOOK_MATCH(TrailSetup, &GlobalNamespace::SaberTrail::Setup,
                 void, GlobalNamespace::SaberTrail* self, UnityEngine::Color color,
                 GlobalNamespace::IBladeMovementData* movementData,
                 GlobalNamespace::SaberType saberType) {
-    self->_trailDuration = kLightsaber ?
+    self->_trailDuration = kLightsaber ? 0.15f : 0.8f;
+    TrailSetup(self, color, movementData, saberType);
+}
+
+MAKE_HOOK_MATCH(TrailUpdate, &GlobalNamespace::SaberTrail::LateUpdate,
+                void, GlobalNamespace::SaberTrail* self) {
+    if (kRainbow) {
+        self->_color = CurrentColor(self->_saberType);
+        auto controller = self->GetComponentInParent<GlobalNamespace::SaberModelController*>();
+        if (controller) {
+            for (auto glow : controller->_setSaberGlowColors) {
+                if (glow) glow->SetColors();
+            }
+            for (auto glow : controller->_setSaberFakeGlowColors) {
+                if (glow) glow->SetColors();
+            }
+        }
+    }
+    TrailUpdate(self);
+}
+
+extern "C" __attribute__((visibility("default"))) void setup(CModInfo* info) noexcept {
+    *info = modInfo.to_c();
+    Paper::Logger::RegisterFileContextId(Log.tag);
+}
+
+extern "C" __attribute__((visibility("default"))) void late_load() noexcept {
+    INSTALL_HOOK(Log, SaberColor);
+    INSTALL_HOOK(Log, NoteUpdate);
+    INSTALL_HOOK(Log, ModelInit);
+    INSTALL_HOOK(Log, TrailSetup);
+    INSTALL_HOOK(Log, TrailUpdate);
+    Log.info("SaberStyle loaded");
+}
