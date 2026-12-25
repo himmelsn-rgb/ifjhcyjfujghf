@@ -4,6 +4,11 @@
 #include "paper2_scotland2/shared/logger.hpp"
 
 #include "GlobalNamespace/ColorManager.hpp"
+#include "GlobalNamespace/ColorNoteVisuals.hpp"
+#include "GlobalNamespace/ColorType.hpp"
+#include "GlobalNamespace/MaterialPropertyBlockController.hpp"
+#include "GlobalNamespace/NoteController.hpp"
+#include "GlobalNamespace/NoteData.hpp"
 #include "GlobalNamespace/Saber.hpp"
 #include "GlobalNamespace/SaberModelController.hpp"
 #include "GlobalNamespace/SaberTrail.hpp"
@@ -12,6 +17,8 @@
 #include "GlobalNamespace/SetSaberGlowColor.hpp"
 #include "UnityEngine/Color.hpp"
 #include "UnityEngine/Component.hpp"
+#include "UnityEngine/MaterialPropertyBlock.hpp"
+#include "UnityEngine/Shader.hpp"
 #include "UnityEngine/Time.hpp"
 #include "UnityEngine/Transform.hpp"
 #include "UnityEngine/Vector3.hpp"
@@ -42,6 +49,27 @@ MAKE_HOOK_MATCH(SaberColor, &GlobalNamespace::ColorManager::ColorForSaberType,
     return CurrentColor(type);
 }
 
+MAKE_HOOK_MATCH(NoteUpdate, &GlobalNamespace::NoteController::ManualUpdate,
+                void, GlobalNamespace::NoteController* self) {
+    NoteUpdate(self);
+    auto data = self->get_noteData();
+    auto visuals = self->GetComponent<GlobalNamespace::ColorNoteVisuals*>();
+    if (!data || !visuals) return;
+    auto colorType = data->get_colorType();
+    bool left = colorType == GlobalNamespace::ColorType::ColorA;
+    if (!left && colorType != GlobalNamespace::ColorType::ColorB) return;
+
+    auto color = CurrentColor(left ? GlobalNamespace::SaberType::SaberA
+                                   : GlobalNamespace::SaberType::SaberB);
+    color.a = visuals->_defaultColorAlpha;
+    static int colorId = UnityEngine::Shader::PropertyToID("_Color");
+    for (auto block : visuals->_materialPropertyBlockControllers) {
+        if (!block) continue;
+        block->get_materialPropertyBlock()->SetColor(colorId, color);
+        block->ApplyChanges();
+    }
+}
+
 MAKE_HOOK_MATCH(ModelInit, &GlobalNamespace::SaberModelController::Init,
                 void, GlobalNamespace::SaberModelController* self,
                 UnityEngine::Transform* parent, GlobalNamespace::Saber* saber,
@@ -56,36 +84,4 @@ MAKE_HOOK_MATCH(TrailSetup, &GlobalNamespace::SaberTrail::Setup,
                 void, GlobalNamespace::SaberTrail* self, UnityEngine::Color color,
                 GlobalNamespace::IBladeMovementData* movementData,
                 GlobalNamespace::SaberType saberType) {
-    self->_trailDuration = kLightsaber ? 0.15f : 0.8f;
-    TrailSetup(self, color, movementData, saberType);
-}
-
-MAKE_HOOK_MATCH(TrailUpdate, &GlobalNamespace::SaberTrail::LateUpdate,
-                void, GlobalNamespace::SaberTrail* self) {
-    if (kRainbow) {
-        self->_color = CurrentColor(self->_saberType);
-        auto controller = self->GetComponentInParent<GlobalNamespace::SaberModelController*>();
-        if (controller) {
-            for (auto glow : controller->_setSaberGlowColors) {
-                if (glow) glow->SetColors();
-            }
-            for (auto glow : controller->_setSaberFakeGlowColors) {
-                if (glow) glow->SetColors();
-            }
-        }
-    }
-    TrailUpdate(self);
-}
-
-extern "C" __attribute__((visibility("default"))) void setup(CModInfo* info) noexcept {
-    *info = modInfo.to_c();
-    Paper::Logger::RegisterFileContextId(Log.tag);
-}
-
-extern "C" __attribute__((visibility("default"))) void late_load() noexcept {
-    INSTALL_HOOK(Log, SaberColor);
-    INSTALL_HOOK(Log, ModelInit);
-    INSTALL_HOOK(Log, TrailSetup);
-    INSTALL_HOOK(Log, TrailUpdate);
-    Log.info("SaberStyle loaded");
-}
+    self->_trailDuration = kLightsaber ?
